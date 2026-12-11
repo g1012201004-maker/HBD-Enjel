@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Petualangan Ayang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14123a;--gold:#ffcf6b;--rose:#ff7a90;--snow:#fff6e8;--panel:#1d1a52}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--snow);font-family:'Pixelify Sans',ui-monospace,monospace;font-size:18px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+.box{background:var(--panel);border:4px solid var(--gold);box-shadow:5px 5px 0 #0009}
+.hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.hud span{padding:6px 12px;font-size:16px}
+.btn{font:inherit;font-size:20px;background:var(--gold);color:var(--ink);border:3px solid var(--snow);padding:10px 22px;box-shadow:4px 4px 0 #0009;cursor:pointer}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #0009}
+.btn:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+#act{position:fixed;left:50%;bottom:max(36px,calc(env(safe-area-inset-bottom) + 20px));transform:translateX(-50%);background:var(--rose);color:var(--ink)}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#title{background:radial-gradient(circle at 50% 35%,#3a2f7a,var(--ink) 70%);text-align:center;z-index:20}
+#title h1{font-size:clamp(34px,9vw,64px);margin:0 0 6px;color:var(--gold);font-weight:600;text-shadow:4px 4px 0 #000a}
+#title p{margin:6px auto 18px;max-width:30ch;line-height:1.45}
+#title small{display:block;margin-top:18px;opacity:.75;font-size:15px}
+#modal{background:#0a0826d9}
+#card{width:min(560px,100%);max-height:90vh;overflow:auto;padding:18px}
+#card h2{margin:0 0 12px;font-size:26px;color:var(--gold);font-weight:600}
+#mm{display:grid;gap:10px;margin-bottom:12px}
+#mm img,#mm video{width:100%;max-height:52vh;object-fit:contain;background:#000;border:3px solid var(--snow);display:block}
+#tx{line-height:1.55;font-size:19px;min-height:4.5em;white-space:pre-line;cursor:pointer}
+#card .btn{margin-top:14px}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);padding:8px 14px;z-index:15;text-align:center;max-width:92vw}
+#joy{display:none;position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#ffffff22;border:3px solid #fff8;touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--gold)}
+@media (pointer:coarse){#joy{display:block}}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="cf"></canvas>
+<div class="hud"><span class="box" id="cnt">Kenangan 0/4</span><span class="box">Ulang tahun ke-22</span></div>
+<div id="toast" class="box" hidden></div>
+<button class="btn" id="act" hidden></button>
+<div id="joy" aria-hidden="true"><i></i></div>
+<div class="ov" id="title"><div>
+<h1>Petualangan Ayang</h1>
+<p>Selamat datang, Ayang. Ada empat peti kenangan tersembunyi di pulau ini. Temukan semuanya, ya.</p>
+<button class="btn" id="go">Mulai</button>
+<small>Jalan: tombol panah atau WASD, atau geser joystick di layar. Buka peti: tombol E atau ketuk tombolnya.</small>
+</div></div>
+<div class="ov" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt" hidden><div class="box" id="card">
+<h2 id="mt"></h2><div id="mm"></div><div id="tx"></div><button class="btn" id="cl">Lanjut</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== ISI CERITA (boleh diedit): p = nomor foto, v = nomor video, m = pesan =====
+const CH=[
+{t:'Kopi dan Lilin',x:-14,z:-6,c:0xff7a90,p:[1,2],v:[3],m:'Kita duduk berdampingan sambil menunggu kopi dingin, dan kamu tetap jadi bagian paling hangat. Satu lilin kecil, satu harapan besar: semoga kamu selalu bahagia, Ayang.'},
+{t:'Jalan Berdua',x:13,z:-9,c:0xffcf6b,p:[3,4],v:[1],m:'Dari boncengan motor sampai sawah hijau waktu senja, setiap perjalanan terasa dekat karena ada kamu.'},
+{t:'Pantai dan Hari Besar',x:-11,z:12,c:0x7fd6ff,p:[5,6],v:[2,4],m:'Pasir, angin, pose konyol, dan hari-hari penting yang kamu temani. Terima kasih sudah selalu hadir.'},
+{t:'Terang di Penghujung Tahun',x:14,z:10,c:0xb89bff,p:[7,8],v:[],m:'Lampu-lampu malam ini terang, tapi senyummu tetap yang paling terang bagiku.'}];
+const LETTER='Ayang,\n\nDua puluh dua tahun yang lalu, dunia kedatangan seseorang yang kelak membuat hari-hariku jauh lebih hangat.\n\nTerima kasih sudah menemaniku: dari kopi di sore hari, boncengan motor, pantai, sampai hari-hari besar yang tidak akan kulupakan.\n\nSemoga di usia yang baru ini kamu selalu sehat, tertawa lebih banyak, dan doa-doamu terjawab satu per satu. Aku akan selalu ada di sampingmu.\n\nSelamat ulang tahun, Natalia Diska Enjel. Aku sayang kamu.\n\n— Aku';
+// =======================================================================
+const $=id=>document.getElementById(id),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene();S.background=new THREE.Color(0x1b1a55);S.fog=new THREE.Fog(0x1b1a55,32,80);
+const cam=new THREE.PerspectiveCamera(50,1,.1,200);
+S.add(new THREE.HemisphereLight(0xc8c0ff,0x2a5b4a,1));
+const sun=new THREE.DirectionalLight(0xffe3b0,.8);sun.position.set(10,20,8);S.add(sun);
+const M=(g,c)=>new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,flatShading:true}));
+const B=(g,c)=>new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.55}));
+const ground=M(new THREE.CylinderGeometry(34,34,2,48),0x2f8f6b);ground.position.y=-1;S.add(ground);
+const plaza=M(new THREE.CircleGeometry(5,32),0xd9b77a);plaza.rotation.x=-Math.PI/2;plaza.position.y=.02;S.add(plaza);
+// objek interaktif
+const I=CH.map((c,i)=>({x:c.x,z:c.z,i,label:'Buka kenangan',on:true,done:false}));
+I.push({x:0,z:0,cake:true,label:'Tiup lilin',on:false,done:false});
+// pohon
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let k=0;k<60;k++){const a=rnd()*6.283,r=7+rnd()*25,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(I.some(o=>Math.hypot(o.x-x,o.z-z)<6)||Math.hypot(x,z-22)<5)continue;
+ const g=new THREE.Group(),s=.8+rnd()*.7;
+ const t=M(new THREE.CylinderGeometry(.25,.35,1.5,6),0x6b4a32);t.position.y=.75;
+ const l1=M(new THREE.ConeGeometry(1.5,2.6,7),0x1f7a55);l1.position.y=2.4;
+ const l2=M(new THREE.ConeGeometry(1.1,2.2,7),0x2a9468);l2.position.y=3.8;
+ g.add(t,l1,l2);g.position.set(x,0,z);g.scale.setScalar(s);S.add(g);}
+// lampu kecil dan bintang
+function pts(n,rx,ry,rz,y0,size,col){const p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=(rnd()-.5)*rx;p[i*3+1]=y0+rnd()*ry;p[i*3+2]=(rnd()-.5)*rz}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+ const o=new THREE.Points(g,new THREE.PointsMaterial({color:col,size,sizeAttenuation:true}));S.add(o);return o}
+const fly=pts(90,60,6,60,.8,.35,0xffe08a);pts(220,200,60,200,25,.7,0xffffff);
+// karakter (Ayang, berkacamata)
+const P=new THREE.Group();
+const body=M(new THREE.CylinderGeometry(.5,.75,1.3,8),0xff7a90);body.position.y=.65;
+const head=M(new THREE.SphereGeometry(.5,12,10),0xf2c19b);head.position.y=1.6;
+const hair=M(new THREE.SphereGeometry(.56,12,10),0x201418);hair.position.set(0,1.68,-.1);
+P.add(body,head,hair);
+[-.18,.18].forEach(x=>{const e=M(new THREE.SphereGeometry(.05,6,6),0x111111);e.position.set(x,1.62,.47);
+ const gl=M(new THREE.TorusGeometry(.14,.025,6,14),0x222222);gl.position.set(x,1.62,.5);P.add(e,gl)});
+P.position.set(0,0,22);S.add(P);
+// peti
+const chests=CH.map(c=>{const g=new THREE.Group();
+ const bs=M(new THREE.BoxGeometry(1.6,.9,1.1),0x8a5a3a);bs.position.y=.45;g.add(bs);
+ const piv=new THREE.Group();piv.position.set(0,.9,-.55);
+ const lid=M(new THREE.BoxGeometry(1.6,.35,1.1),0xa56e45);lid.position.set(0,.17,.55);piv.add(lid);
+ const band=M(new THREE.BoxGeometry(.25,1.3,1.18),c.c);band.position.set(0,.4,0);g.add(piv,band);
+ const ring=B(new THREE.RingGeometry(1.6,2.2,32),c.c);ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);
+ const beam=B(new THREE.CylinderGeometry(.5,.5,9,12,1,true),c.c);beam.position.y=4.5;g.add(beam);
+ const gem=M(new THREE.OctahedronGeometry(.4),c.c);gem.position.y=2.2;g.add(gem);
+ g.position.set(c.x,0,c.z);g.rotation.y=Math.atan2(-c.x,-c.z);S.add(g);return{piv,beam,gem,ring}});
+// kue (muncul di akhir)
+const cake=new THREE.Group();
+[[2.2,.9,0xff7a90,.45],[1.6,.8,0xfff6e8,1.25],[1,.7,0xffcf6b,2]].forEach(([r,h,c,y])=>{const m=M(new THREE.CylinderGeometry(r,r,h,20),c);m.position.y=y;cake.add(m)});
+const can=M(new THREE.CylinderGeometry(.08,.08,.7,6),0xffffff);can.position.y=2.7;
+const fl=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:0xffb84a}));fl.position.y=3.2;
+cake.add(can,fl);cake.visible=false;S.add(cake);
+// kontrol
+const K={};let started=false,busy=false,near=null,jv={x:0,y:0},cnt=0;
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='Escape'&&busy)closeM();
+ if(['KeyE','Enter','Space'].includes(e.code)&&started&&!busy&&near){e.preventDefault();act()}
+ if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
+addEventListener('keyup',e=>K[e.code]=0);
+const joy=$('joy'),kn=joy.firstElementChild;
+function jm(e){const t=e.touches[0],r=joy.getBoundingClientRect();let x=(t.clientX-r.left-r.width/2)/(r.width/2),y=(t.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jv={x,y};kn.style.transform=`translate(${x*35}px,${y*35}px)`;e.preventDefault()}
+joy.addEventListener('touchstart',jm,{passive:false});joy.addEventListener('touchmove',jm,{passive:false});
+joy.addEventListener('touchend',()=>{jv={x:0,y:0};kn.style.transform=''});
+// teks mengetik
+let tw;function type(el,txt,sp){clearInterval(tw);el.textContent='';let i=0;
+ if(RM){el.textContent=txt;return}
+ tw=setInterval(()=>{el.textContent=txt.slice(0,++i);if(i>=txt.length)clearInterval(tw)},sp||28);
+ el.onclick=()=>{clearInterval(tw);el.textContent=txt}}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,4200)}
+// modal
+let cur=null;
+function openM(title,media,txt,btn,sp){$('mt').textContent=title;const mm=$('mm');mm.innerHTML='';
+ media.forEach(n=>mm.append(n));$('cl').textContent=btn;$('modal').hidden=false;busy=true;type($('tx'),txt,sp);$('cl').focus()}
+function closeM(){document.querySelectorAll('#mm video').forEach(v=>v.pause());$('modal').hidden=true;busy=false;
+ if(cur&&!cur.done){cur.done=true;if(cur.cake){cur=null;return}cnt++;$('cnt').textContent='Kenangan '+cnt+'/4';
+  if(cnt==4){const o=I[4];o.on=true;cake.visible=true;cake.scale.setScalar(.01);toast('Ada yang muncul di tengah pulau. Hampiri dan tiup lilinnya.')}
+  else toast('Satu kenangan ditemukan! Sisa '+(4-cnt)+' lagi.')}
+ cur=null}
+function act(){if(!near)return;cur=near;
+ if(near.cake){confetti();openM('Selamat ulang tahun, Ayang',[],LETTER,'Tutup',22);return}
+ const c=CH[near.i],md=[];
+ c.p.forEach(n=>{const im=new Image();im.src='media/foto'+n+'.jpg';im.alt='Foto kita berdua';md.push(im)});
+ c.v.forEach(n=>{const v=document.createElement('video');v.src='media/video'+n+'.mp4';v.poster='media/poster'+n+'.jpg';v.controls=true;v.playsInline=true;v.preload='none';md.push(v)});
+ openM(c.t,md,c.m,'Lanjut')}
+$('act').onclick=act;$('cl').onclick=closeM;
+$('go').onclick=()=>{$('title').hidden=true;started=true;toast('Cari peti yang bercahaya!')};
+// confetti
+function confetti(){if(RM)return;const cv=$('cf'),x=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+ const ps=Array.from({length:160},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:4+Math.random()*5,c:['#ff7a90','#ffcf6b','#7fd6ff','#b89bff','#fff6e8'][Math.random()*5|0]}));
+ let f=0;(function d(){x.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*1.6)});
+ if(++f<380)requestAnimationFrame(d);else x.clearRect(0,0,cv.width,cv.height)})()}
+// loop
+function rs(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();
+const clk=new THREE.Clock(),cp=new THREE.Vector3();
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+ if(started&&!busy){let ix=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+jv.x,iz=(K.KeyS||K.ArrowDown?1:0)-(K.KeyW||K.ArrowUp?1:0)+jv.y;
+  const l=Math.hypot(ix,iz);if(l>.08){if(l>1){ix/=l;iz/=l}
+   P.position.x+=ix*7*dt;P.position.z+=iz*7*dt;P.rotation.y=Math.atan2(ix,iz);P.position.y=Math.abs(Math.sin(t*12))*.12;
+   const r=Math.hypot(P.position.x,P.position.z);if(r>31){P.position.x*=31/r;P.position.z*=31/r}}else P.position.y=0}
+ near=null;let md=3.4;I.forEach(o=>{if(o.done||!o.on)return;const d=Math.hypot(o.x-P.position.x,o.z-P.position.z);if(d<md){md=d;near=o}});
+ $('act').hidden=!near||busy||!started;if(near)$('act').textContent=near.label;
+ chests.forEach((c,i)=>{const d=I[i].done;c.piv.rotation.x+=((d?-1.9:0)-c.piv.rotation.x)*Math.min(1,dt*6);
+  c.gem.visible=!d;c.beam.visible=!d;c.ring.visible=!d;if(!d){c.gem.rotation.y=t*2;c.gem.position.y=2.2+(RM?0:Math.sin(t*2+i)*.25)}});
+ if(cake.visible){cake.scale.setScalar(Math.min(1,cake.scale.x+dt*1.5));fl.scale.setScalar(1+Math.sin(t*14)*.15)}
+ fly.rotation.y=t*.02;
+ const k=cam.aspect<1?1.5:1;cp.set(P.position.x,13*k,P.position.z+15*k);cam.position.lerp(cp,Math.min(1,dt*4));cam.lookAt(P.position.x,1,P.position.z);
+ R.render(S,cam)})();
+</script></body></html>
